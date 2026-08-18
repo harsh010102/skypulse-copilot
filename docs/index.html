@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SkyPulse Copilot — RAG + agent over satellite / climate tiles</title>
+<meta name="description" content="A natural-language agent that answers land-cover and climate-risk questions over satellite tiles. LangGraph + Claude + Chroma RAG, built on the MPI-SWS SkyPulse work." />
+<meta name="theme-color" content="#0a0f14" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%2304130b' stroke='%2322d3a6'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%2322d3a6'/%3E%3Cpath d='M16 16 L16 3 A13 13 0 0 1 28 11 Z' fill='%2322d3a6' opacity='0.5'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --bg:#0a0f14; --panel:#0f1720; --panel2:#111d27; --border:#1d2b38;
+    --ink:#d5dee7; --muted:#7f8d9c; --faint:#5a6875;
+    --teal:#22d3a6; --cyan:#38bdf8; --amber:#f4b740; --red:#ef6a5a;
+    --mono:"Cascadia Code",Consolas,ui-monospace,SFMono-Regular,Menlo,monospace;
+    --sans:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(34,211,166,.08), transparent 60%),
+      radial-gradient(900px 500px at 0% 0%, rgba(56,189,248,.07), transparent 55%),
+      var(--bg);
+    color:var(--ink);font-family:var(--sans);line-height:1.55;font-size:16px;
+    -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  a{color:var(--teal);text-decoration:none}
+  a:hover{text-decoration:underline}
+  h1,h2,h3{color:#eaf1f7;line-height:1.15;margin:0}
+  code,pre,.mono{font-family:var(--mono)}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal)}
+
+  /* header */
+  header{padding:52px 0 30px;border-bottom:1px solid var(--border)}
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand svg{width:46px;height:46px;flex:0 0 46px}
+  header h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.02em}
+  header h1 .g{color:var(--teal)}
+  .tag{color:var(--muted);font-size:19px;max-width:64ch;margin:16px 0 0}
+  .cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border);
+    background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:8px;font-size:14px}
+  .btn:hover{border-color:var(--teal);text-decoration:none}
+  .btn.primary{background:linear-gradient(180deg,#15352c,#0f2a24);border-color:#1f6a55;color:#bff0e2}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .badge{font-family:var(--mono);font-size:11.5px;color:var(--muted);border:1px solid var(--border);
+    border-radius:100px;padding:4px 11px;background:var(--panel)}
+
+  section{padding:40px 0;border-bottom:1px solid var(--border)}
+  section h2{font-size:24px;letter-spacing:-.01em}
+  section .sub{color:var(--muted);margin:6px 0 20px;max-width:70ch}
+
+  /* console */
+  .console{background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .console-bar{display:flex;align-items:center;gap:8px;padding:9px 14px;background:#0c141c;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:12px;color:var(--faint)}
+  .dot{width:11px;height:11px;border-radius:50%;background:#26333f}
+  .dot.g{background:#2fbf7f}.dot.y{background:#c9a13a}.dot.r{background:#c0503f}
+  .console-body{padding:16px 16px 18px;min-height:150px}
+  .q{font-family:var(--mono);font-size:14px;color:var(--cyan);margin-bottom:12px}
+  .q::before{content:"$ ";color:var(--faint)}
+  .step{border-left:2px solid #223442;padding:2px 0 10px 14px;margin-left:4px}
+  .step .call{font-family:var(--mono);font-size:13px;color:var(--teal)}
+  .step .call .args{color:var(--muted)}
+  .step pre{margin:6px 0 0;background:#0b131b;border:1px solid var(--border);border-radius:7px;
+    padding:9px 11px;font-size:12px;color:#a9c4d6;overflow:auto;max-height:220px}
+  .answer{margin-top:14px;background:#0d1b17;border:1px solid #1f5a49;border-radius:9px;padding:13px 15px}
+  .answer .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--teal)}
+  .answer p{margin:6px 0 0}
+  .answer strong{color:#eafff7}
+  .hint{color:var(--faint);font-family:var(--mono);font-size:12px}
+  .examples{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:16px}
+  .ex{cursor:pointer;border:1px solid var(--border);background:var(--panel2);color:var(--ink);
+    border-radius:8px;padding:8px 12px;font-size:13.5px;text-align:left}
+  .ex:hover{border-color:var(--teal)}
+  .ex.active{border-color:var(--teal);background:#12241e;color:#cdfff0}
+  .note{color:var(--faint);font-size:12.5px;margin-top:12px}
+
+  /* data panels */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+  .card h3{font-size:15px;margin-bottom:10px}
+  .tile{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #16232e;font-size:14px}
+  .tile:last-child{border-bottom:none}
+  .cls-dot{width:10px;height:10px;border-radius:2px;flex:0 0 10px}
+  .tile .id{font-family:var(--mono);font-size:12px;color:var(--faint);min-width:64px}
+  .tile .nm{flex:1;color:var(--ink)}
+  .tile .dc{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .reg{padding:8px 0;border-bottom:1px solid #16232e}
+  .reg:last-child{border-bottom:none}
+  .reg .top{display:flex;justify-content:space-between;font-size:14px}
+  .reg .top b{color:#eaf1f7;font-weight:600}
+  .bar{height:7px;border-radius:5px;background:#182530;margin-top:6px;overflow:hidden}
+  .bar > i{display:block;height:100%;border-radius:5px}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+
+  /* steps / arch */
+  ol.flow{list-style:none;counter-reset:s;padding:0;margin:0}
+  ol.flow li{counter-increment:s;position:relative;padding:0 0 16px 46px}
+  ol.flow li::before{content:counter(s);position:absolute;left:0;top:-2px;width:30px;height:30px;border-radius:8px;
+    background:#12241e;border:1px solid #1f6a55;color:var(--teal);font-family:var(--mono);display:flex;align-items:center;justify-content:center;font-size:14px}
+  ol.flow li:not(:last-child)::after{content:"";position:absolute;left:15px;top:32px;bottom:2px;width:1px;background:#223442}
+  ol.flow b{color:#eaf1f7}
+  ol.flow .t{color:var(--muted);font-size:14.5px}
+  ul.eval{margin:0;padding-left:0;list-style:none}
+  ul.eval li{border:1px solid var(--border);border-radius:8px;padding:9px 12px;margin:8px 0;background:var(--panel)}
+  ul.eval .qq{font-size:14px;color:var(--ink)}
+  ul.eval .meta{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:3px}
+  ul.eval .meta b{color:var(--teal)}
+
+  footer{padding:34px 0 60px;color:var(--muted);font-size:14px}
+  footer .stack{font-family:var(--mono);font-size:12.5px;color:var(--faint);margin-top:10px}
+  .warn{border-left:3px solid var(--amber);background:rgba(244,183,64,.07);padding:10px 14px;border-radius:0 8px 8px 0;color:#e8d9b4;font-size:13.5px;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="16" cy="16" r="13" fill="#04130b" stroke="#22d3a6"/>
+        <circle cx="16" cy="16" r="9" fill="none" stroke="#0a5b3e"/>
+        <circle cx="16" cy="16" r="5" fill="none" stroke="#0a5b3e"/>
+        <path d="M16 16 L16 3 A13 13 0 0 1 28 11 Z" fill="#22d3a6" opacity="0.5"/>
+        <line x1="16" y1="16" x2="16" y2="3" stroke="#4dffc0"/>
+        <circle cx="21" cy="11" r="1.5" fill="#8dffd0"/>
+      </svg>
+      <div class="eyebrow">MPI-SWS · SkyPulse</div>
+    </div>
+    <h1 style="margin-top:14px">SkyPulse <span class="g">Copilot</span></h1>
+    <p class="tag">A natural-language agent that answers <b>land-cover</b> and <b>climate-risk</b> questions over satellite tiles — it decides which tools to call, grounds every number in the data, and shows its work.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/harsh010102/skypulse-copilot" target="_blank" rel="noopener">‹ / › Source on GitHub</a>
+      <a class="btn" href="https://github.com/harsh010102/skypulse-copilot/blob/main/decision.md" target="_blank" rel="noopener">decision.md</a>
+      <a class="btn" href="https://github.com/harsh010102/skypulse-copilot/blob/main/flow.md" target="_blank" rel="noopener">flow.md</a>
+    </div>
+    <div class="chips">
+      <span class="badge">LangGraph</span>
+      <span class="badge">Claude (Anthropic)</span>
+      <span class="badge">Chroma RAG</span>
+      <span class="badge">sentence-transformers</span>
+      <span class="badge">FastAPI</span>
+      <span class="badge">Docker</span>
+      <span class="badge">eval harness</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>Ask the Copilot</h2>
+    <p class="sub">Pick a question. The tools below <b>run live in your browser on the real sample tiles</b>; the natural-language answer is the representative agent output. Run the full LLM agent locally with an API key (see the repo).</p>
+    <div class="examples" id="examples"></div>
+    <div class="console">
+      <div class="console-bar"><span class="dot g"></span><span class="dot y"></span><span class="dot r"></span>&nbsp; skypulse-copilot · agent trace</div>
+      <div class="console-body" id="console"><span class="hint">Select a question above to watch the agent pick tools and answer.</span></div>
+    </div>
+    <p class="note">Trace format mirrors the API's <span class="mono">/chat → {answer, tool_trace}</span>. In production the same tools are called by a LangGraph ReAct agent driven by Claude.</p>
+  </section>
+
+  <section>
+    <h2>The data it reasons over</h2>
+    <p class="sub">8 Sentinel-2-style tiles across 5 regions from the real work (Prince Edward Island, Saarland, Switzerland), each classified into 8 land-cover classes and fused with per-region climate-risk indicators.</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>Tiles · dominant land cover</h3>
+        <div id="tiles"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="card">
+        <h3>Regions · flood-risk score (0–100)</h3>
+        <div id="regions"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <ol class="flow">
+      <li><b>Question →</b> <span class="t">a LangGraph ReAct agent (Claude via <span class="mono">langchain-anthropic</span>) reads a system prompt and plans.</span></li>
+      <li><b>Tool calls →</b> <span class="t">it picks from <span class="mono">get_tile_landcover</span>, <span class="mono">search_tiles</span>, <span class="mono">get_climate_risk</span>, <span class="mono">compare_regions</span>, and <span class="mono">retrieve_knowledge</span> — deterministic functions over the tiles + knowledge base.</span></li>
+      <li><b>RAG →</b> <span class="t"><span class="mono">retrieve_knowledge</span> queries a <b>Chroma</b> vector store over the markdown knowledge base, embedded locally with sentence-transformers — no embedding-API key.</span></li>
+      <li><b>Grounded answer →</b> <span class="t">every number comes from a tool result; the agent says so when the data can't answer, and returns <span class="mono">{answer, tool_trace}</span>.</span></li>
+      <li><b>Evaluated →</b> <span class="t">an eval harness scores each case on <i>both</i> tool usage and answer content — catching "right answer, wrong reason".</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Evaluation harness</h2>
+    <p class="sub">Each case asserts which tool(s) must be called <i>and</i> which facts must appear — run with <span class="mono">python eval/run_eval.py</span>.</p>
+    <ul class="eval" id="eval"></ul>
+  </section>
+
+  <footer>
+    <div><b style="color:#eaf1f7">SkyPulse Copilot</b> — a self-contained RAG + agent slice of the MPI-SWS SkyPulse Satellite-Data-Augmentation work, by Harsh Parikh.</div>
+    <div class="stack">Python · LangGraph · Anthropic Claude · Chroma + sentence-transformers · FastAPI · Docker</div>
+    <div class="warn">Sample tiles &amp; climate indicators are <b>synthetic but realistic</b> for demonstration; the pipeline, tools, agent, and eval are real. Not affiliated with Armasuisse or MPI-SWS.</div>
+  </footer>
+
+</div>
+
+<script>
+const CLS_COLORS = { water:"#38bdf8", forest:"#2fa84c", cropland:"#c9a13a", grassland:"#7bc86c",
+  urban:"#9aa7b4", wetland:"#4bb3a0", barren:"#b98a5a", snow_ice:"#e6f0f6" };
+
+let TILES = [], REGIONS = {};
+
+/* ---- deterministic tools (mirror tools.py) ---- */
+function findTile(ref){ ref = String(ref).toLowerCase();
+  return TILES.find(t=>t.id.toLowerCase()===ref) || TILES.find(t=>t.name.toLowerCase().includes(ref)); }
+const T = {
+  get_tile_landcover:(tile)=>{ const t=findTile(tile); return t ?
+    {id:t.id,name:t.name,region:t.region,date:t.date,cloud_cover_pct:t.cloud_cover_pct,
+     dominant_class:t.dominant_class,land_cover_pct:t.land_cover} : {error:`no tile '${tile}'`}; },
+  search_tiles:(cls="",region="",min_pct=0)=>{ cls=cls.toLowerCase();
+    return TILES.filter(t=>!region||t.region===region)
+      .map(t=>({id:t.id,name:t.name,region:t.region,pct:cls?(t.land_cover[cls]||0):Math.max(...Object.values(t.land_cover)),dominant_class:t.dominant_class}))
+      .filter(h=>!cls||h.pct>=min_pct).sort((a,b)=>b.pct-a.pct); },
+  get_climate_risk:(region)=> REGIONS[region] || {error:`no region '${region}'`},
+  compare_regions:(a,b,metric="flood_risk")=>{ const ra=REGIONS[a],rb=REGIONS[b];
+    const v=r=>{const m=r&&r[metric]; return (m&&typeof m==="object"&&"score"in m)?m.score:m;};
+    const va=v(ra),vb=v(rb); const o={metric,[a]:va,[b]:vb};
+    if(typeof va==="number"&&typeof vb==="number") o.more_exposed = va>vb?a:vb>va?b:"tie";
+    return o; },
+  retrieve_knowledge:(q)=>{ q=q.toLowerCase();
+    if(q.includes("snow")||q.includes("ice")) return {source:"land_cover_classes · classes",
+      text:"snow_ice — persistent snow, glacier, and ice. Shrinking year-on-year in an Alpine tile is a meltwater and late-season-scarcity signal."};
+    if(q.includes("flood")||q.includes("wetland")||q.includes("buffer")) return {source:"climate_risk · reading the indicators",
+      text:"A large wetland/water share in a floodplain lowers effective flood impact by buffering peak flows. High flood + declining groundwater is the 'too much at once, not enough over the year' pattern."};
+    return {source:"methodology · overview", text:"Regions carry flood/drought/wildfire indicators (0–100) fused from hydrological, meteorological and terrain inputs; land-cover classification reaches ~95% accuracy."}; }
+};
+
+/* ---- examples (question, tool steps, representative answer) ---- */
+const EXAMPLES = [
+  { q:"What is the dominant land cover of tile PEI-01?",
+    steps:[["get_tile_landcover",["PEI-01"]]],
+    answer:"**Water** is the dominant class of **PEI-01** (North PEI coast) at 34%, ahead of cropland (30%) and forest (18%). Scene from 2025-08-14 at 6% cloud." },
+  { q:"Which tiles are mostly forest?",
+    steps:[["search_tiles",["forest","",30]]],
+    answer:"**SAAR-02** (Saar forest belt) is the most forested tile at **61%**, well ahead of any other. No other tile clears 30% forest, so it's the clear pick." },
+  { q:"What is the flood risk in Prince Edward Island?",
+    steps:[["get_climate_risk",["prince-edward-island"]]],
+    answer:"**High — 74/100.** PEI's freshwater is rain/snow-fed with no reservoirs, so Atlantic storm surge and a **declining groundwater** table are the dominant risks; the north shore is also eroding." },
+  { q:"Compare flood risk: PEI vs Saarland. Which is more exposed?",
+    steps:[["compare_regions",["prince-edward-island","saarland","flood_risk"]]],
+    answer:"**Prince Edward Island** is more exposed — flood score **74** vs Saarland's **48**. PEI faces coastal surge; Saarland's flooding is riverine (Saar/Blies) and more contained." },
+  { q:"What does the snow_ice class mean, and which tile has the most?",
+    steps:[["retrieve_knowledge",["snow_ice class meaning"]],["search_tiles",["snow_ice","",1]]],
+    answer:"**snow_ice** = persistent snow, glacier and ice. It's highest on **CH-AL-01** (Valais high Alps) at **26%** — and shrinking snow_ice there is a meltwater-and-scarcity signal, not just scenery." },
+  { q:"Which region is most exposed to flooding, and why?",
+    steps:[["get_climate_risk",["prince-edward-island"]],["get_climate_risk",["rhine-valley"]],["retrieve_knowledge",["flood buffering wetland"]]],
+    answer:"**Prince Edward Island** (flood **74**) edges out the Rhine valley (71) and the Alps (68). The reason it tops the list: it's rain/snow-fed with a **declining** water table and **no wetland buffer** — unlike the Rhine floodplain, whose wetland reserves soak up peak flows." },
+];
+
+/* ---- render ---- */
+function esc(s){ return String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+function md(s){ return esc(s).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>"); }
+
+function runExample(ex, el){
+  document.querySelectorAll(".ex").forEach(e=>e.classList.remove("active"));
+  el && el.classList.add("active");
+  const trace = ex.steps.map(([name,args])=>({tool:name, args, result:T[name](...args)}));
+  const con = document.getElementById("console");
+  con.innerHTML = `<div class="q">${esc(ex.q)}</div>` +
+    trace.map(s=>`<div class="step"><div class="call">→ ${s.tool}<span class="args">(${s.args.map(a=>JSON.stringify(a)).join(", ")})</span></div>`+
+      `<pre>${esc(JSON.stringify(s.result,null,2))}</pre></div>`).join("") +
+    `<div class="answer"><div class="lbl">answer</div><p>${md(ex.answer)}</p></div>`;
+}
+
+function renderData(){
+  document.getElementById("tiles").innerHTML = TILES.map(t=>
+    `<div class="tile"><span class="cls-dot" style="background:${CLS_COLORS[t.dominant_class]||'#777'}"></span>`+
+    `<span class="id">${t.id}</span><span class="nm">${esc(t.name)}</span>`+
+    `<span class="dc">${t.dominant_class} ${t.land_cover[t.dominant_class]}%</span></div>`).join("");
+  const classes=[...new Set(TILES.map(t=>t.dominant_class))];
+  document.getElementById("legend").innerHTML = classes.map(c=>
+    `<span><i style="width:9px;height:9px;border-radius:2px;background:${CLS_COLORS[c]||'#777'};display:inline-block"></i>${c}</span>`).join("");
+
+  const order=Object.values(REGIONS).sort((a,b)=>b.flood_risk.score-a.flood_risk.score);
+  document.getElementById("regions").innerHTML = order.map(r=>{
+    const s=r.flood_risk.score, col=s>65?"#ef6a5a":s>=40?"#f4b740":"#22d3a6";
+    return `<div class="reg"><div class="top"><b>${esc(r.label)}</b><span class="mono" style="color:${col}">${s} · ${r.flood_risk.level}</span></div>`+
+      `<div class="bar"><i style="width:${s}%;background:${col}"></i></div></div>`;
+  }).join("");
+}
+
+function renderExamples(){
+  document.getElementById("examples").innerHTML = EXAMPLES.map((ex,i)=>
+    `<button class="ex" data-i="${i}">${esc(ex.q)}</button>`).join("");
+  document.querySelectorAll(".ex").forEach(b=>
+    b.addEventListener("click",()=>runExample(EXAMPLES[+b.dataset.i], b)));
+}
+
+const EVAL = [
+  ["What is the dominant land cover of tile PEI-01?","get_tile_landcover","water"],
+  ["Which tiles are mostly forest?","search_tiles","SAAR-02"],
+  ["What is the flood risk in Prince Edward Island?","get_climate_risk","high"],
+  ["Compare flood risk: PEI vs Saarland","compare_regions","prince edward"],
+  ["What does snow_ice mean, and which tile has most?","retrieve_knowledge","CH-AL-01"],
+  ["Which region is most exposed to flooding, and why?","(any)","prince edward"],
+];
+function renderEval(){
+  document.getElementById("eval").innerHTML = EVAL.map(([q,tool,ans])=>
+    `<li><div class="qq">${esc(q)}</div><div class="meta">expects tool <b>${tool}</b> · answer contains <b>"${ans}"</b></div></li>`).join("");
+}
+
+(async function(){
+  try{
+    TILES = (await (await fetch("./tiles.json")).json()).tiles;
+    REGIONS = (await (await fetch("./climate.json")).json()).regions;
+  }catch(e){ document.getElementById("console").innerHTML="<span class='hint'>Could not load sample data.</span>"; }
+  renderExamples(); renderData(); renderEval();
+  runExample(EXAMPLES[5]); // open on the flagship question
+})();
+</script>
+</body>
+</html>

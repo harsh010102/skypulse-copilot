@@ -1,0 +1,50 @@
+{
+  "_comment": "Sample per-region climate-risk indicators for SkyPulse Copilot. Synthetic-but-plausible, aligned to the regions in data/tiles.json. Scores are 0-100 (higher = more exposed). Not official hazard data.",
+  "regions": {
+    "prince-edward-island": {
+      "region": "prince-edward-island", "label": "Prince Edward Island", "country": "Canada",
+      "flood_risk": { "level": "high", "score": 74 },
+      "drought_index": 21,
+      "coastal_erosion_m_per_yr": 0.7,
+      "groundwater_trend": "declining",
+      "wildfire_risk": { "level": "low", "score": 12 },
+      "notes": "Freshwater is rain/snow-fed with no large reservoirs; groundwater draw-down and Atlantic storm surge are the dominant risks. Coastal erosion accelerating on the north shore."
+    },
+    "saarland": {
+      "region": "saarland", "label": "Saarland", "country": "Germany",
+      "flood_risk": { "level": "medium", "score": 48 },
+      "drought_index": 44,
+      "coastal_erosion_m_per_yr": 0.0,
+      "groundwater_trend": "stable",
+      "wildfire_risk": { "level": "medium", "score": 37 },
+      "notes": "Former mining region; summer heat has raised drought and forest-fire exposure in the Saar forest belt. Riverine (Saar/Blies) flooding is the main flood mode."
+    },
+    "swiss-plateau": {
+      "region": "swiss-plateau", "label": "Swiss Plateau", "country": "Switzerland",
+      "flood_risk": { "level": "medium", "score": 52 },
+      "drought_index": 39,
+      "coastal_erosion_m_per_yr": 0.0,
+      "groundwater_trend": "stable",
+      "wildfire_risk": { "level": "low", "score": 18 },
+      "notes": "Dense agriculture and settlement; flood risk concentrated along the Aare and its tributaries. Groundwater generally well-recharged."
+    },
+    "swiss-alps": {
+      "region": "swiss-alps", "label": "Swiss Alps (Valais)", "country": "Switzerland",
+      "flood_risk": { "level": "high", "score": 68 },
+      "drought_index": 33,
+      "coastal_erosion_m_per_yr": 0.0,
+      "groundwater_trend": "n/a",
+      "wildfire_risk": { "level": "medium", "score": 41 },
+      "notes": "Glacier retreat and snow-ice loss drive both meltwater flooding and late-summer scarcity; steep terrain adds debris-flow and rockfall hazard. Dry inner-Alpine valleys see rising wildfire risk."
+    },
+    "rhine-valley": {
+      "region": "rhine-valley", "label": "Upper Rhine Valley", "country": "Switzerland",
+      "flood_risk": { "level": "high", "score": 71 },
+      "drought_index": 36,
+      "coastal_erosion_m_per_yr": 0.0,
+      "groundwater_trend": "stable",
+      "wildfire_risk": { "level": "low", "score": 16 },
+      "notes": "Trinational floodplain with high asset density; the wetland reserves buffer peak flows. Primary hazard is Rhine flood stage during snowmelt-plus-rain events."
+    }
+  }
+}

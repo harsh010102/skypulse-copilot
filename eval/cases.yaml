@@ -1,0 +1,34 @@
+# Evaluation cases for SkyPulse Copilot.
+# Each case checks two things: did the agent call the expected tool(s), and does the answer
+# contain the expected facts (case-insensitive substring match). `expect_tools` is a subset
+# requirement — the listed tools must all be used; extra tool calls are allowed.
+
+- id: dominant-landcover
+  question: "What is the dominant land cover of tile PEI-01?"
+  expect_tools: [get_tile_landcover]
+  answer_contains: ["water"]
+
+- id: mostly-forest
+  question: "Which tiles are mostly forest? Name the top one."
+  expect_tools: [search_tiles]
+  answer_contains: ["SAAR-02"]
+
+- id: pei-flood
+  question: "What is the flood risk in Prince Edward Island?"
+  expect_tools: [get_climate_risk]
+  answer_contains: ["high"]
+
+- id: compare-flood
+  question: "Compare flood risk between prince-edward-island and saarland. Which is more exposed?"
+  expect_tools: [compare_regions]
+  answer_contains: ["prince edward"]
+
+- id: snow-ice-meaning
+  question: "What does the snow_ice land-cover class mean, and which tile has the most of it?"
+  expect_tools: [retrieve_knowledge]
+  answer_contains: ["CH-AL-01"]
+
+- id: most-flood-exposed-why
+  question: "Which region is most exposed to flooding, and why?"
+  expect_tools: []
+  answer_contains: ["prince edward"]

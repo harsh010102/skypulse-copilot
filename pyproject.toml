@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skypulse-copilot"
+version = "0.1.0"
+description = "RAG + tool-use agent over satellite / climate tiles (built on the MPI-SWS SkyPulse work)."
+requires-python = ">=3.10"
+dependencies = [
+  "langgraph>=0.2.50",
+  "langchain-anthropic>=0.3.0",
+  "langchain-core>=0.3.0",
+  "anthropic>=0.40.0",
+  "chromadb>=0.5.5",
+  "sentence-transformers>=3.0.0",
+  "fastapi>=0.110.0",
+  "uvicorn[standard]>=0.29.0",
+  "pydantic>=2.6.0",
+  "pyyaml>=6.0.1",
+  "python-dotenv>=1.0.1",
+]
+
+[project.scripts]
+skypulse = "skypulse_copilot.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
