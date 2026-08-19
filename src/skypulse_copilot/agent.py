@@ -13,9 +13,11 @@ from . import config
 from .tools import TOOLS
 
 # OpenAI-compatible providers: (base_url, api-key env var). The chosen model must support
-# tool calling — this is a tool-using agent. (NVIDIA uses its own ChatNVIDIA below.)
+# tool calling — this is a tool-using agent. NVIDIA NIM speaks the OpenAI protocol too, so it
+# goes here (ChatOpenAI gives us a per-request timeout, which NIM cold-starts need).
 _OPENAI_COMPAT = {
     "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    "nvidia": ("https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY"),
     "openai": (None, "OPENAI_API_KEY"),
 }
 
@@ -42,15 +44,13 @@ def _build_llm():
         from langchain_anthropic import ChatAnthropic
         # Opus 4.8 rejects temperature / budget_tokens, so we send neither.
         return ChatAnthropic(model=config.MODEL, max_tokens=config.MAX_TOKENS)
-    if p == "nvidia":
-        from langchain_nvidia_ai_endpoints import ChatNVIDIA  # NVIDIA NIM (build.nvidia.com)
-        return ChatNVIDIA(model=config.MODEL, api_key=os.getenv("NVIDIA_API_KEY"),
-                          temperature=0, max_tokens=config.MAX_TOKENS)
-    if p in _OPENAI_COMPAT:
-        from langchain_openai import ChatOpenAI  # OpenRouter / OpenAI
+    if p in _OPENAI_COMPAT:  # OpenRouter / NVIDIA NIM / OpenAI
+        from langchain_openai import ChatOpenAI
         base, key_env = _OPENAI_COMPAT[p]
+        # Generous timeout: NVIDIA NIM (and other hosted) models can cold-start well past the
+        # default 60s on the first call.
         return ChatOpenAI(model=config.MODEL, base_url=base, api_key=os.getenv(key_env),
-                          temperature=0, max_tokens=config.MAX_TOKENS)
+                          temperature=0, max_tokens=config.MAX_TOKENS, timeout=180, max_retries=2)
     raise ValueError(f"Unknown SKYPULSE_PROVIDER={p!r} (anthropic | openrouter | nvidia | openai)")
 
 
