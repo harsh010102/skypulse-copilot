@@ -32,6 +32,8 @@ SYSTEM_PROMPT = (
     "- When a question needs both a number and a reason (e.g. 'which region floods most and "
     "why'), combine a risk tool with retrieve_knowledge or land-cover context.\n"
     "- If the data doesn't support an answer, say so plainly rather than guessing.\n"
+    "- Call exactly one tool per step. Never request more than one tool in the same turn; wait "
+    "for each result before deciding the next call.\n"
     "- Be concise: lead with the answer, then a one- or two-sentence justification citing the "
     "tiles or regions you used."
 )
@@ -57,7 +59,17 @@ def _build_llm():
 @lru_cache(maxsize=1)
 def build_agent():
     from langgraph.prebuilt import create_react_agent
-    return create_react_agent(_build_llm(), TOOLS, prompt=SYSTEM_PROMPT)
+    llm = _build_llm()
+    model = llm
+    if config.PROVIDER in _OPENAI_COMPAT:
+        # NVIDIA NIM's smaller models reject an assistant turn with >1 tool call
+        # ("only supports single tool-calls at once"). Bind tools with parallel calls
+        # off so the ReAct loop always emits one at a time. (Harmless for OpenAI too.)
+        try:
+            model = llm.bind_tools(TOOLS, parallel_tool_calls=False)
+        except TypeError:  # provider/model doesn't accept the flag — fall back to default
+            model = llm
+    return create_react_agent(model, TOOLS, prompt=SYSTEM_PROMPT)
 
 
 def _extract_trace(messages) -> list[dict]:

@@ -24,9 +24,15 @@ All entry points call `load_dotenv()` first so `ANTHROPIC_API_KEY` is picked up.
 answer(question)                                   # agent.py
 │
 ├─ build_agent()   (cached)                        # agent.py
-│    ├─ ChatAnthropic(model=config.MODEL,          # langchain-anthropic → Anthropic SDK
-│    │                max_tokens=config.MAX_TOKENS) #   (no temperature / no budget_tokens — D4)
-│    └─ create_react_agent(llm, TOOLS,             # langgraph.prebuilt
+│    ├─ _build_llm() picks the provider (D4):      # config.PROVIDER
+│    │    ├─ anthropic → ChatAnthropic(model,      # langchain-anthropic → Anthropic SDK
+│    │    │                max_tokens)             #   (no temperature / no budget_tokens — D4)
+│    │    └─ openrouter/nvidia/openai →            # OpenAI-compatible via ChatOpenAI
+│    │         ChatOpenAI(model, base_url,         #   timeout=180, max_retries=2 (NIM cold-start)
+│    │                    api_key)
+│    ├─ (OpenAI-compat) llm.bind_tools(            # parallel_tool_calls=False —
+│    │        TOOLS, parallel_tool_calls=False)    #   NIM allows only one tool call per turn
+│    └─ create_react_agent(model, TOOLS,           # langgraph.prebuilt
 │                          prompt=SYSTEM_PROMPT)
 │
 ├─ agent.invoke({"messages": [("user", question)]})

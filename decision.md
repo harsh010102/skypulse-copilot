@@ -50,8 +50,19 @@ path is safe.
 OpenAI-compatible endpoint — `openrouter`, `nvidia` (NIM), `openai` — built via `ChatOpenAI`
 with the right `base_url`. This lets the agent run on OpenRouter's free tier or NVIDIA's free
 credits. **The one hard requirement is tool-calling support** — it's a ReAct agent, so a model
-that can't call tools won't work (Llama-3.3-70B / Nemotron-70B are safe free choices).
-**Where.** `agent.py::_build_llm`, `config.py::PROVIDER`.
+that can't call tools won't work.
+**What we learned running it live on NVIDIA's free tier** (see `.github/workflows/`):
+- The big models are unreliable here: `meta/llama-3.3-70b-instruct` **times out** (unresponsive),
+  and `nvidia/llama-3.1-nemotron-70b` / `mistralai/mistral-small-24b` return **404** on the free
+  account. `meta/llama-3.1-8b-instruct` responds in ~1 s and calls tools cleanly — it's the
+  default for the live test. A `probe-nvidia.yml` matrix job checks any candidate in seconds.
+- NIM cold-starts blow past the OpenAI client's 60 s default, so OpenAI-compatible providers get
+  `timeout=180, max_retries=2`.
+- The smaller NIM models reject an assistant turn with more than one tool call
+  ("only supports single tool-calls at once"), so for OpenAI-compatible providers we bind tools
+  with `parallel_tool_calls=False` and instruct the model to call one tool per step.
+**Where.** `agent.py::_build_llm` / `build_agent`, `config.py::PROVIDER`,
+`.github/workflows/live-test.yml`, `scripts/probe_nvidia.py`.
 
 ### D5 · Tools are deterministic and grounded; the LLM only orchestrates
 **Decision.** Every tool (`get_tile_landcover`, `search_tiles`, `get_climate_risk`,
