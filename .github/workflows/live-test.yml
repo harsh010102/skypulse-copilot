@@ -1,0 +1,43 @@
+name: Live agent test (NVIDIA)
+
+# Runs the SkyPulse Copilot agent live against NVIDIA NIM (build.nvidia.com) on a GitHub
+# runner — proves the agent calls tools and the eval passes, without needing a local setup.
+# Setup: add NVIDIA_API_KEY as a repository secret, then trigger from the Actions tab.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "NVIDIA model id (must support tool calling)"
+        required: false
+        default: "meta/llama-3.3-70b-instruct"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      SKYPULSE_PROVIDER: nvidia
+      SKYPULSE_MODEL: ${{ github.event.inputs.model || 'meta/llama-3.3-70b-instruct' }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install -r requirements.txt
+          pip install -e .
+      - name: Ask the agent (live)
+        run: |
+          echo "::group::Q1 — dominant land cover"
+          python -m skypulse_copilot.cli "What is the dominant land cover of tile PEI-01?" --trace
+          echo "::endgroup::"
+          echo "::group::Q2 — most flood-exposed, and why"
+          python -m skypulse_copilot.cli "Which region is most exposed to flooding, and why?" --trace
+          echo "::endgroup::"
+      - name: Evaluation harness
+        run: python eval/run_eval.py

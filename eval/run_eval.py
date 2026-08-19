@@ -20,10 +20,14 @@ sys.path.insert(0, str(ROOT / "src"))
 
 def main() -> int:
     load_dotenv()
-    if not os.getenv("ANTHROPIC_API_KEY"):
-        print("ANTHROPIC_API_KEY not set — the eval runs the live agent. Set it and retry.")
+    from skypulse_copilot import config
+    key_env = {"anthropic": "ANTHROPIC_API_KEY", "openrouter": "OPENROUTER_API_KEY",
+               "nvidia": "NVIDIA_API_KEY", "openai": "OPENAI_API_KEY"}.get(config.PROVIDER, "ANTHROPIC_API_KEY")
+    if not os.getenv(key_env):
+        print(f"{key_env} not set — the eval runs the live agent on provider '{config.PROVIDER}'. Set it and retry.")
         return 2
 
+    print(f"Provider: {config.PROVIDER} · model: {config.MODEL}\n")
     from skypulse_copilot.agent import answer
 
     cases = yaml.safe_load((ROOT / "eval" / "cases.yaml").read_text(encoding="utf-8"))
