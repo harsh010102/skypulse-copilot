@@ -1,0 +1,34 @@
+name: Probe NVIDIA models
+
+# Quick diagnostic: for each candidate model, check whether NVIDIA NIM responds and
+# whether it emits tool calls. Installs only the openai client, so it runs in seconds
+# (no torch/chromadb). Use it to pick a model for the live agent test.
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - meta/llama-3.3-70b-instruct
+          - meta/llama-3.1-8b-instruct
+          - mistralai/mistral-small-24b-instruct
+          - nvidia/llama-3.1-nemotron-70b-instruct
+    env:
+      SKYPULSE_MODEL: ${{ matrix.model }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "openai>=1.40"
+      - name: Probe ${{ matrix.model }}
+        run: python scripts/probe_nvidia.py
