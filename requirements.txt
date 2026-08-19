@@ -1,5 +1,6 @@
 langgraph>=0.2.50
 langchain-anthropic>=0.3.0
+langchain-openai>=0.2.0
 langchain-core>=0.3.0
 anthropic>=0.40.0
 chromadb>=0.5.5

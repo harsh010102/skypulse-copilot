@@ -6,10 +6,19 @@ hood). Model defaults to claude-opus-4-8; we deliberately pass neither `temperat
 """
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 
 from . import config
 from .tools import TOOLS
+
+# OpenAI-compatible providers: (base_url, api-key env var). The chosen model must support
+# tool calling — this is a tool-using agent.
+_OPENAI_COMPAT = {
+    "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    "nvidia": ("https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY"),
+    "openai": (None, "OPENAI_API_KEY"),
+}
 
 SYSTEM_PROMPT = (
     "You are SkyPulse Copilot, a geospatial analyst that answers land-cover and climate-risk "
@@ -27,13 +36,25 @@ SYSTEM_PROMPT = (
 )
 
 
+def _build_llm():
+    """Build the chat model for the configured provider (see config.PROVIDER)."""
+    p = config.PROVIDER
+    if p == "anthropic":
+        from langchain_anthropic import ChatAnthropic
+        # Opus 4.8 rejects temperature / budget_tokens, so we send neither.
+        return ChatAnthropic(model=config.MODEL, max_tokens=config.MAX_TOKENS)
+    if p in _OPENAI_COMPAT:
+        from langchain_openai import ChatOpenAI  # OpenRouter / NVIDIA NIM / OpenAI
+        base, key_env = _OPENAI_COMPAT[p]
+        return ChatOpenAI(model=config.MODEL, base_url=base, api_key=os.getenv(key_env),
+                          temperature=0, max_tokens=config.MAX_TOKENS)
+    raise ValueError(f"Unknown SKYPULSE_PROVIDER={p!r} (anthropic | openrouter | nvidia | openai)")
+
+
 @lru_cache(maxsize=1)
 def build_agent():
-    from langchain_anthropic import ChatAnthropic
     from langgraph.prebuilt import create_react_agent
-
-    llm = ChatAnthropic(model=config.MODEL, max_tokens=config.MAX_TOKENS)
-    return create_react_agent(llm, TOOLS, prompt=SYSTEM_PROMPT)
+    return create_react_agent(_build_llm(), TOOLS, prompt=SYSTEM_PROMPT)
 
 
 def _extract_trace(messages) -> list[dict]:

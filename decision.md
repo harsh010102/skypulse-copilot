@@ -46,7 +46,12 @@ cost-sensitive user drop to Sonnet/Haiku.
 **Critical detail.** We pass **neither `temperature` nor a `budget_tokens` thinking config** —
 Opus 4.8 rejects both with a 400. `ChatAnthropic` omits `temperature` when unset, so the default
 path is safe.
-**Where.** `agent.py::build_agent`, `config.py`.
+**Pluggable providers.** `SKYPULSE_PROVIDER` selects the backend: `anthropic` (default) or any
+OpenAI-compatible endpoint — `openrouter`, `nvidia` (NIM), `openai` — built via `ChatOpenAI`
+with the right `base_url`. This lets the agent run on OpenRouter's free tier or NVIDIA's free
+credits. **The one hard requirement is tool-calling support** — it's a ReAct agent, so a model
+that can't call tools won't work (Llama-3.3-70B / Nemotron-70B are safe free choices).
+**Where.** `agent.py::_build_llm`, `config.py::PROVIDER`.
 
 ### D5 · Tools are deterministic and grounded; the LLM only orchestrates
 **Decision.** Every tool (`get_tile_landcover`, `search_tiles`, `get_climate_risk`,

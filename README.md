@@ -32,7 +32,7 @@ Python · LangGraph · Anthropic (Claude) · Chroma + sentence-transformers · F
 ```bash
 python -m venv .venv && . .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -r requirements.txt && pip install -e .
-cp .env.example .env      # add your ANTHROPIC_API_KEY
+cp .env.example .env      # add a key (any provider — see "Providers" below)
 
 # ask a question
 python -m skypulse_copilot.cli "What is the dominant land cover of tile PEI-01?" --trace
@@ -41,6 +41,25 @@ python -m skypulse_copilot.cli "What is the dominant land cover of tile PEI-01?"
 uvicorn skypulse_copilot.api:app --reload
 # POST /chat {"question": "Compare flood risk between prince-edward-island and saarland"}
 ```
+
+### Providers (Claude, OpenRouter, NVIDIA, OpenAI)
+The agent is model-agnostic — it just needs a chat model that **supports tool/function calling**.
+Pick one with `SKYPULSE_PROVIDER` and set that provider's key:
+
+| `SKYPULSE_PROVIDER` | Key | Notes |
+|---|---|---|
+| `anthropic` (default) | `ANTHROPIC_API_KEY` | Claude (Opus 4.8 default) |
+| `openrouter` | `OPENROUTER_API_KEY` | OpenAI-compatible; **free tier** — pick a tool-calling model, e.g. `SKYPULSE_MODEL=meta-llama/llama-3.3-70b-instruct` |
+| `nvidia` | `NVIDIA_API_KEY` | [build.nvidia.com](https://build.nvidia.com) — **free personal credits**; Llama-3.1/3.3 and Nemotron support tools |
+| `openai` | `OPENAI_API_KEY` | e.g. `gpt-4o-mini` |
+
+```bash
+# example: run for free on NVIDIA NIM
+SKYPULSE_PROVIDER=nvidia NVIDIA_API_KEY=nvapi-… \
+  python -m skypulse_copilot.cli "Which tiles are mostly forest?" --trace
+```
+> ⚠️ Not every *free* model supports tool calling — if the agent never calls a tool, switch to a
+> tool-capable model (the Llama-3.3-70B / Nemotron-70B instruct models are safe choices).
 
 ### Docker
 ```bash
