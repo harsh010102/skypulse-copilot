@@ -56,20 +56,40 @@ def _build_llm():
     raise ValueError(f"Unknown SKYPULSE_PROVIDER={p!r} (anthropic | openrouter | nvidia | openai)")
 
 
+def _keep_single_tool_call(state):
+    """Guardrail: NVIDIA NIM's small models 500 ("only supports single tool-calls at once")
+    if an assistant turn carries >1 tool call, and they don't reliably honor the request-side
+    parallel_tool_calls=False flag. Trim any extra calls to the first so history stays valid."""
+    messages = state.get("messages") or []
+    last = messages[-1] if messages else None
+    tcs = list(getattr(last, "tool_calls", None) or [])
+    if len(tcs) <= 1:
+        return {}
+    ak = dict(getattr(last, "additional_kwargs", {}) or {})
+    if isinstance(ak.get("tool_calls"), list) and len(ak["tool_calls"]) > 1:
+        ak["tool_calls"] = ak["tool_calls"][:1]
+    trimmed = last.model_copy(update={"tool_calls": tcs[:1], "additional_kwargs": ak})
+    return {"messages": [trimmed]}  # same id → add_messages replaces the original
+
+
 @lru_cache(maxsize=1)
 def build_agent():
+    import inspect
     from langgraph.prebuilt import create_react_agent
     llm = _build_llm()
     model = llm
+    kwargs = {"prompt": SYSTEM_PROMPT}
     if config.PROVIDER in _OPENAI_COMPAT:
-        # NVIDIA NIM's smaller models reject an assistant turn with >1 tool call
-        # ("only supports single tool-calls at once"). Bind tools with parallel calls
-        # off so the ReAct loop always emits one at a time. (Harmless for OpenAI too.)
+        # NIM's smaller models reject an assistant turn with >1 tool call. Ask for none
+        # (parallel_tool_calls=False) AND enforce it (post_model_hook), since NIM does not
+        # reliably honor the request flag. Both are harmless on OpenAI/OpenRouter.
         try:
             model = llm.bind_tools(TOOLS, parallel_tool_calls=False)
         except TypeError:  # provider/model doesn't accept the flag — fall back to default
             model = llm
-    return create_react_agent(model, TOOLS, prompt=SYSTEM_PROMPT)
+        if "post_model_hook" in inspect.signature(create_react_agent).parameters:
+            kwargs["post_model_hook"] = _keep_single_tool_call
+    return create_react_agent(model, TOOLS, **kwargs)
 
 
 def _extract_trace(messages) -> list[dict]:

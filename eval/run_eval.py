@@ -33,14 +33,19 @@ def main() -> int:
     cases = yaml.safe_load((ROOT / "eval" / "cases.yaml").read_text(encoding="utf-8"))
     passed = tool_ok = ans_ok = 0
 
+    # Normalize hyphens/underscores to spaces so region ids ("prince-edward-island")
+    # satisfy space-separated expectations ("prince edward").
+    def norm(s: str) -> str:
+        return s.lower().replace("-", " ").replace("_", " ")
+
     print(f"Running {len(cases)} cases...\n")
     for c in cases:
         res = answer(c["question"])
         used = {s["tool"] for s in res["tool_trace"]}
-        a = res["answer"].lower()
+        a = norm(res["answer"])
 
         tools_pass = set(c.get("expect_tools", [])).issubset(used)
-        ans_pass = all(sub.lower() in a for sub in c.get("answer_contains", []))
+        ans_pass = all(norm(sub) in a for sub in c.get("answer_contains", []))
         ok = tools_pass and ans_pass
         passed += ok; tool_ok += tools_pass; ans_ok += ans_pass
 
@@ -50,7 +55,7 @@ def main() -> int:
               f"{'ok' if tools_pass else 'MISS'}")
         print(f"       answer: {res['answer'][:120]}")
         if not ans_pass:
-            print(f"       missing: {[s for s in c.get('answer_contains', []) if s.lower() not in a]}")
+            print(f"       missing: {[s for s in c.get('answer_contains', []) if norm(s) not in a]}")
         print()
 
     n = len(cases)
