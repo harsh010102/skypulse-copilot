@@ -10,7 +10,7 @@ on:
       model:
         description: "NVIDIA model id (must support tool calling)"
         required: false
-        default: "meta/llama-3.3-70b-instruct"
+        default: "meta/llama-3.1-8b-instruct"
 
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SKYPULSE_PROVIDER: nvidia
-      SKYPULSE_MODEL: ${{ github.event.inputs.model || 'meta/llama-3.3-70b-instruct' }}
+      SKYPULSE_MODEL: ${{ github.event.inputs.model || 'meta/llama-3.1-8b-instruct' }}
       NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +29,8 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: |
+          # CPU-only torch first, so sentence-transformers doesn't drag in multi-GB CUDA wheels.
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt
           pip install -e .
       - name: Ask the agent (live)
